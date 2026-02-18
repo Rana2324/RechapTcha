@@ -1,0 +1,125 @@
+{% extends 'base.html.twig' %}
+
+{# Page title shown in browser tab #}
+{% block title %}reCAPTCHA v3 Test{% endblock %}
+
+{# Load Google reCAPTCHA JavaScript #}
+{% block javascripts %}
+    <script src="https://www.google.com/recaptcha/api.js?render={{ recaptcha_site_key }}"></script>
+    {{ parent() }}
+{% endblock %}
+
+{# Main page content #}
+{% block body %}
+    <div style="max-width: 500px; margin: 50px auto; padding: 20px; font-family: Arial, sans-serif;">
+        
+        <h1>Google reCAPTCHA v3 Demo</h1>
+        <p>This form uses invisible reCAPTCHA v3. No checkbox needed!</p>
+
+        <!-- STEP 1: The Form -->
+        <!-- User types name and clicks Send -->
+        <form id="recaptcha-form" method="POST" action="{{ path('app_recaptcha_submit') }}">
+            
+            <!-- Name input field -->
+            <div style="margin-bottom: 15px;">
+                <label for="name" style="font-weight: bold;">Your Name:</label><br>
+                <input type="text" 
+                       name="name" 
+                       id="name" 
+                       required 
+                       placeholder="Type your name here"
+                       style="width: 100%; padding: 10px; margin-top: 5px;">
+            </div>
+
+            <!-- Hidden field: reCAPTCHA token goes here (user can't see it) -->
+            <input type="hidden" id="recaptcha_token" name="recaptcha_token">
+
+            <!-- DEBUG: Show the generated token on page -->
+            <div id="token-debug" style="margin-top: 15px; padding: 10px; background: #fff3cd; border: 1px solid #ffc107; border-radius: 4px; display: none;">
+                <strong>🔍 Debug - Generated Token:</strong><br>
+                <code id="token-display" style="word-break: break-all; font-size: 12px;"></code>
+            </div>
+
+            <!-- Submit button -->
+            <button type="submit" 
+                    style="padding: 12px 24px; background: #007bff; color: white; border: none; cursor: pointer; font-size: 16px;">
+                Send
+            </button>
+        </form>
+
+        <!-- STEP 4: Show the result from server -->
+        <div id="result-box" style="margin-top: 20px; padding: 15px; background: #f0f0f0; border-radius: 5px; display: none;">
+            <h3 style="margin-top: 0;">Server Response:</h3>
+            <pre id="result-text" style="background: white; padding: 10px; overflow-x: auto;"></pre>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // STEP 2: Generate reCAPTCHA Token (Invisible)
+        // ============================================
+        // This runs when page loads
+        // It creates a token to prove user is human
+        
+        grecaptcha.ready(function () {
+            // Execute reCAPTCHA with action 'submit'
+            grecaptcha.execute('{{ recaptcha_site_key }}', {action: 'submit'})
+            .then(function (token) {
+                // Put the token in the hidden input field
+                document.getElementById('recaptcha_token').value = token;
+                
+                // Also show in console for debugging
+                console.log('✅ reCAPTCHA token created:', token.substring(0, 20) + '...');
+                
+                // DEBUG: Show token on the page too
+                document.getElementById('token-display').textContent = token;
+                document.getElementById('token-debug').style.display = 'block';
+                console.log('🔍 Full token for debug:', token);
+            });
+        });
+
+        // ============================================
+        // STEP 3: Send form using AJAX (no page reload)
+        // ============================================
+        // This keeps us on the same page so we can see DevTools
+        
+        document.getElementById('recaptcha-form').addEventListener('submit', function(event) {
+            // Stop normal form submission (which would reload page)
+            event.preventDefault();
+            
+            // Get form data
+            const formData = new FormData(this);
+            
+            // Send data to server using fetch API
+            console.log('📤 Sending form to server...');
+            
+            fetch('{{ path('app_recaptcha_submit') }}', {
+                method: 'POST',
+                body: formData
+            })
+            .then(function(response) {
+                return response.json();  // Convert response to JSON
+            })
+            .then(function(data) {
+                // ✅ Got response from server!
+                console.log('📥 Server says:', data);
+                
+                // Show result on the page
+                document.getElementById('result-text').textContent = JSON.stringify(data, null, 2);
+                document.getElementById('result-box').style.display = 'block';
+                
+                // Color code based on success/fail
+                if (data.success) {
+                    document.getElementById('result-box').style.background = '#d4edda';  // Green
+                } else {
+                    document.getElementById('result-box').style.background = '#f8d7da';  // Red
+                }
+            })
+            .catch(function(error) {
+                // ❌ Something went wrong
+                console.error('❌ Error:', error);
+                alert('Error: ' + error.message);
+            });
+        });
+    </script>
+{% endblock %}
